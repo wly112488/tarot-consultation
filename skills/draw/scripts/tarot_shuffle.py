@@ -132,10 +132,15 @@ def _write(path, state, replace=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Deterministic tarot shuffling")
     commands = parser.add_subparsers(dest="command", required=True)
-    setup = commands.add_parser("prepare", help="Shuffle and lock before asking numbers")
+    setup = commands.add_parser("prepare", help="Prepare and save a deck without revealing cards")
     setup.add_argument("--state", required=True, type=Path)
     setup.add_argument("--timestamp-ms", type=int, help="Replay/testing only; omit in normal readings")
-    draw = commands.add_parser("reveal", help="Select positions from locked deck")
+    one_shot = commands.add_parser("draw", help="Shuffle, lock, and reveal chosen positions in one submission")
+    one_shot.add_argument("--state", required=True, type=Path)
+    one_shot.add_argument("--numbers", type=int, nargs="+", required=True)
+    one_shot.add_argument("--count", type=int, required=True, help="Expected number of positions")
+    one_shot.add_argument("--timestamp-ms", type=int, help="Replay/testing only; omit in normal readings")
+    draw = commands.add_parser("reveal", help="Select additional positions from an existing locked deck")
     draw.add_argument("--state", required=True, type=Path)
     draw.add_argument("--numbers", type=int, nargs="+", required=True)
     draw.add_argument("--count", type=int, help="Expected number of positions")
@@ -147,6 +152,22 @@ def main(argv=None):
         _write(args.state, state)
         result = {"status": "ready", "version": state["version"],
                   "timestamp_ms": state["timestamp_ms"], "commitment": state["commitment"]}
+    elif args.command == "draw":
+        if args.count < 1 or len(args.numbers) != args.count:
+            raise ValueError("number count does not match locked spread")
+        # The customer's numbers select positions only; they are never part of the seed.
+        # Validate them before creating the one-shot state file.
+        if any(type(n) is not int or not 1 <= n <= 78 for n in args.numbers):
+            raise ValueError("positions must be integers from 1 to 78")
+        if len(set(args.numbers)) != len(args.numbers):
+            raise ValueError("chosen positions cannot repeat")
+        state = init_state(args.timestamp_ms)
+        state, cards = reveal(state, args.numbers)
+        _write(args.state, state)
+        result = {"status": "drawn", "version": state["version"],
+                  "timestamp_ms": state["timestamp_ms"], "cards": cards,
+                  "commitment": state["commitment"],
+                  "remaining": 78 - len(state["used_positions"])}
     elif args.command == "reveal":
         state = _read(args.state)
         if args.count is not None and (args.count < 1 or len(args.numbers) != args.count):
