@@ -30,15 +30,14 @@
 
 GitHub 中的 Markdown 是**按需读取的指令文件**，不会自行执行或自动注入更高优先级提示词。ChatGPT 必须具备实际的 GitHub 读取工具，并遵守入口 Skill 的阶段路由要求。若工具不可用或读取失败，应明确说明；不应假称已自动加载。
 
-数字抽牌优先调用 `skills/draw/scripts/tarot_shuffle.py`，在客户报数前执行 `prepare`，锁定 78 张牌和方向；报数后执行 `reveal`。运行必须有 Python 3 代码执行工具和可跨轮保存状态的文件系统；仅连接 GitHub 不等于运行代码。如果未提供可执行环境，应说明受限，不能编造洗牌结果。时间戳种子可重现，但不是不可预测的强随机数。塔罗解读用于象征性探索，不是可验证的超自然事实预测。
+数字抽牌优先调用 `skills/draw/scripts/tarot_shuffle.py`：固定牌阵后先展示选号引导，客户一次性发送数字后执行单次 `draw`，由程序生成并锁定 78 张牌和方向、按位置揭牌并保存状态；无需客户重复报数。补牌继续使用同一状态文件执行 `reveal`。运行必须有 Python 3 代码执行工具和可持久保存状态的文件系统；仅连接 GitHub 不等于运行代码。如果未提供可执行环境，应说明受限，不能编造洗牌结果。时间戳种子可重现，但不是不可预测的强随机数。塔罗解读用于象征性探索，不是可验证的超自然事实预测。
 
 ## 本地执行和验收
 
 ```bash
-python skills/draw/scripts/tarot_shuffle.py prepare --state .tarot-state/round-1.json
-python skills/draw/scripts/tarot_shuffle.py reveal --state .tarot-state/round-1.json --numbers 48 31 44 35 34 --count 5
+python skills/draw/scripts/tarot_shuffle.py draw --state .tarot-state/round-1.json --numbers 48 31 44 35 34 --count 5
 python skills/draw/scripts/tarot_shuffle.py verify --state .tarot-state/round-1.json
 python -m unittest discover -s tests -v
 ```
 
-`prepare` 正常执行时不用手工输入时间戳（自动采集毫秒 UTC epoch），`--timestamp-ms` 仅用于测试与复现。每个独立问题使用新状态文件；状态文件不提交到 GitHub。
+`draw` 正常执行时不用手工输入时间戳（自动采集毫秒 UTC epoch）；`--timestamp-ms` 仅用于测试与复现。`prepare` 保留给需要单独准备牌堆的兼容/测试场景。每个独立问题使用新状态文件；状态文件不提交到 GitHub。
