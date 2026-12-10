@@ -1,4 +1,4 @@
-"""Tests for the executable DRAW Skill's timestamp-first scheme B."""
+"""Tests for the executable DRAW Skill's single-submit timestamp-seeded scheme B."""
 import copy
 import json
 from pathlib import Path
@@ -57,6 +57,36 @@ class TarotShuffleTests(unittest.TestCase):
             edit(other)
             with self.assertRaises(ValueError):
                 validate_state(other)
+
+    def test_cli_single_submit_draw(self):
+        with tempfile.TemporaryDirectory() as p:
+            state_path = Path(p)/"round.json"
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "draw", "--state", str(state_path),
+                 "--numbers", "48", "31", "44", "35", "34", "--count", "5",
+                 "--timestamp-ms", str(self.TS)],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["status"], "drawn")
+            self.assertEqual([x["card_id"] for x in payload["cards"]], [20, 35, 9, 3, 14])
+            self.assertEqual(payload["cards"][0]["card"], "太阳")
+            self.assertEqual(len(payload["cards"]), 5)
+            self.assertEqual(len(set(x["card_id"] for x in payload["cards"])), 5)
+            saved = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["timestamp_ms"], self.TS)
+            self.assertEqual(saved["used_positions"], [48, 31, 44, 35, 34])
+            self.assertIsNone(validate_state(saved))
+
+            # Invalid input must fail before creating a state file.
+            invalid_path = Path(p)/"invalid.json"
+            bad = subprocess.run(
+                [sys.executable, str(SCRIPT), "draw", "--state", str(invalid_path),
+                 "--numbers", "48", "48", "44", "35", "34", "--count", "5",
+                 "--timestamp-ms", str(self.TS)],
+                capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertFalse(invalid_path.exists())
 
     def test_cli_lock_before_reveal_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as p:
